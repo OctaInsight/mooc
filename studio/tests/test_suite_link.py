@@ -13,6 +13,6 @@ def test_suite_link(monkeypatch):
                               ("HTTPS://cloudearthi-mooc.streamlit.app/?x=1", ui.SUITE_URL),
                               ("", ui.SUITE_URL),                                          # not set
                               ("https://octa-suite.streamlit.app/", "https://octa-suite.streamlit.app/"),
-                              ("https://portal.example.org/", "https://portal.example.org/")]:
+                              ("https://portal.example.org/", ui.SUITE_URL)]:  # always the suite (Dec 2026)
         monkeypatch.setattr(ui.client, "setting", lambda name, default=None, v=setting: v or default)
         assert ui.suite_link(MOOC) == expected, setting
