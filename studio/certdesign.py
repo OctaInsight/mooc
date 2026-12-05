@@ -24,7 +24,8 @@ from mooc_db import MoocError
 
 FIELDS = {
     "name": "Student's name", "contribution": "Contribution (e.g. Keynote speaker)", "course": "Course or event title",
-    "title": "Certificate title", "date": "Date", "verify": "Verification address",
+    "title": "Certificate title", "date": "Date", "verify": "Verified by (text)",
+    "qr": "QR code to verify (scan with a phone)",
 }
 DEFAULTS = {
     "name": dict(x=.5, y=.45, size=.05, font="serif", bold=False, italic=True, color="#0b0b0b", align="center", prefix="", max=.8),
@@ -33,11 +34,13 @@ DEFAULTS = {
     "title": dict(x=.5, y=.3, size=.04, font="serif", bold=True, italic=False, color="#0b0b0b", align="center", prefix="", max=.85),
     "date": dict(x=.3, y=.82, size=.02, font="sans", bold=False, italic=False, color="#0b0b0b", align="center", prefix="", max=.4),
     "verify": dict(x=.5, y=.94, size=.012, font="sans", bold=False, italic=False, color="#52514e", align="center", prefix="", max=.9),
+    "qr": dict(x=.9, y=.84, size=.09, font="sans", bold=False, italic=False, color="#0b0b0b", align="center", prefix="", max=.2),
 }
-DEFAULT_ON = ["name", "contribution", "date", "verify"]
+DEFAULT_ON = ["name", "contribution", "date", "verify", "qr"]
 LONG_SIDE = 3000             # pixels: sharp when printed on A4, small enough to load quickly
 PREVIEW_W = 900
 CERT_JS = Path(__file__).resolve().parent.parent / "docs" / "assets" / "certificate.js"
+QR_JS = CERT_JS.with_name("qrcode.js")
 
 
 # ------------------------------------------------------------------------------------------------ files
@@ -74,9 +77,13 @@ def _download(url: str) -> bytes:
 
 
 # ------------------------------------------------------------------------------------------------ preview
-def sample_values(c: dict, b: dict) -> dict:
+def sample_values(c: dict, b: dict, tpl: dict | None = None) -> dict:
+    """Example details for the preview. With a QR code on the design, the "Verified by" line has no web address."""
+    url = links.award_url("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d")
+    has_qr = any(f["key"] == "qr" for f in (tpl or {}).get("fields", []))
+    verify = f"Verified by {c.get('verifier_name') or 'CloudEARTHi MOOC · Octa Insight'}" + ("" if has_qr else f" · {url}")
     return {"name": "Maria Okafor", "contribution": "Keynote speaker", "course": c["title"], "title": b["title"],
-            "date": dt.date.today().strftime("%-d %B %Y"), "verify": f"Verified by {c.get('verifier_name') or 'CloudEARTHi MOOC · Octa Insight'} · {links.award_url('1a2b3c4d-…')}"}
+            "date": dt.date.today().strftime("%-d %B %Y"), "verify": verify, "qr": url}
 
 
 def _font(px: int):
@@ -93,6 +100,18 @@ def preview_image(tpl: dict, values: dict, selected: str | None) -> Image.Image:
     W, H = im.size
     d = ImageDraw.Draw(im)
     for f in tpl["fields"]:
+        if f["key"] == "qr":                            # a square placeholder; the exact preview draws the real code
+            side = max(12, round(f.get("size", .09) * W))
+            x, y = f.get("x", .9) * W, f.get("y", .84) * H
+            box = (x - side / 2, y - side / 2, x + side / 2, y + side / 2)
+            d.rectangle(box, fill="#ffffff", outline=f.get("color", "#0b0b0b"), width=max(2, side // 12))
+            for k in range(3):                          # the three corner squares of a QR code
+                cx0 = box[0] + side * (.08 if k != 1 else .64)
+                cy0 = box[1] + side * (.08 if k != 2 else .64)
+                d.rectangle((cx0, cy0, cx0 + side * .28, cy0 + side * .28), fill=f.get("color", "#0b0b0b"))
+            if f["key"] == selected:
+                d.rectangle((box[0] - 6, box[1] - 6, box[2] + 6, box[3] + 6), outline="#2a78d6", width=3)
+            continue
         text = (f.get("prefix") or "") + (values.get(f["key"]) or "")
         if not text:
             continue
@@ -122,6 +141,7 @@ def exact_preview(tpl: dict, values: dict) -> None:
     components.html(f"""
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,500;1,700&family=Inter:ital,wght@0,400;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet">
 <canvas id="cv" style="width:100%;height:auto;border:1px solid #e4e3df;border-radius:6px"></canvas>
+<script>{QR_JS.read_text(encoding="utf-8") if QR_JS.exists() else ""}</script>
 <script>{CERT_JS.read_text(encoding="utf-8")}</script>
 <script>
 (async () => {{
@@ -192,7 +212,7 @@ def editor(c: dict, b: dict, run) -> None:
         return
     sel = st.radio("Place this detail", keys, format_func=FIELDS.get, horizontal=True, key=f"tplsel_{bid}")
     f = next(x for x in tpl["fields"] if x["key"] == sel)
-    values = sample_values(c, b)
+    values = sample_values(c, b, tpl)
     st.caption(f"Click on the picture where the **middle of the {FIELDS[sel].split(' (')[0].lower()}** should be. "
                "The blue frame shows it. The example text uses a plain font; the exact look is in the preview below.")
     try:
@@ -209,6 +229,24 @@ def editor(c: dict, b: dict, run) -> None:
         st.rerun()
 
     a, b2, c3, d = st.columns(4)
+    if sel == "qr":
+        f["size"] = a.slider("QR code size", 3.0, 25.0, round(f["size"] * 100, 1), 0.5, key=f"tplsz_{bid}_{sel}",
+                             help="Width of the square, as a percentage of the design's width. About 8–10 % scans "
+                                  "well on a printed A4 page.") / 100
+        f["color"] = b2.color_picker("Colour", f["color"], key=f"tplcol_{bid}_{sel}",
+                                     help="Keep it dark: phones read dark squares on white best.")
+        b2.caption("The QR code opens this certificate's own page, where anyone can check it.")
+        with d:
+            f["x"] = st.number_input("Across (%)", 0.0, 100.0, round(f["x"] * 100, 2), 0.5, key=f"tplx_{bid}_{sel}_{f['x']}") / 100
+            f["y"] = st.number_input("Down (%)", 0.0, 100.0, round(f["y"] * 100, 2), 0.5, key=f"tply_{bid}_{sel}_{f['y']}") / 100
+    else:
+        _text_controls(f, sel, bid, a, b2, c3, d)
+    with st.expander("Exact preview, as students will see it", expanded=True):
+        exact_preview(tpl, values)
+    _save_buttons(tpl, bid, key, run)
+
+
+def _text_controls(f, sel, bid, a, b2, c3, d):
     f["size"] = a.slider("Text size", 0.5, 12.0, round(f["size"] * 100, 1), 0.1, key=f"tplsz_{bid}_{sel}",
                          help="Height of the letters, as a percentage of the design's width.") / 100
     f["color"] = b2.color_picker("Colour", f["color"], key=f"tplcol_{bid}_{sel}")
@@ -228,8 +266,9 @@ def editor(c: dict, b: dict, run) -> None:
         f["x"] = st.number_input("Across (%)", 0.0, 100.0, round(f["x"] * 100, 2), 0.5, key=f"tplx_{bid}_{sel}_{f['x']}") / 100
         f["y"] = st.number_input("Down (%)", 0.0, 100.0, round(f["y"] * 100, 2), 0.5, key=f"tply_{bid}_{sel}_{f['y']}") / 100
 
-    with st.expander("Exact preview, as students will see it", expanded=True):
-        exact_preview(tpl, values)
+
+def _save_buttons(tpl, bid, key, run):
+    S = st.session_state
     x, y = st.columns(2)
     if x.button("Save the certificate design", type="primary", key=f"tplsave_{bid}"):
         if run("save_badge", "Certificate design saved. Certificates already issued show it too.", id=bid, template=tpl):

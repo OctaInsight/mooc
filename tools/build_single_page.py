@@ -53,6 +53,8 @@ def award_or_profile(name: str) -> str:
     html = (DOCS / name).read_text(encoding="utf-8")
     cert = (DOCS / "assets" / "certificate.js").read_text(encoding="utf-8").replace("</script", "<\\/script")
     html = html.replace('<script src="assets/certificate.js"></script>', f"<script>\n{cert}\n</script>")
+    qr = (DOCS / "assets" / "qrcode.js").read_text(encoding="utf-8").replace("</script", "<\\/script")
+    html = html.replace('<script src="assets/qrcode.js"></script>', f"<script>\n{qr}\n</script>")
     html = html.replace('href="index.html"', f'href="{SITE_FILE}"')   # back to the student website
     return inline_common(html)
 

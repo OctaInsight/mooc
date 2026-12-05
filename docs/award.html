@@ -168,6 +168,7 @@ dd{margin:0;word-break:break-all}
 </main>
 
 <canvas id="cv" class="hidden"></canvas>
+<script src="assets/qrcode.js"></script>
 <script src="assets/certificate.js"></script>
 <script>
 const DB_URL = "https://uxqeukvmnfvpgsxktgvo.supabase.co";
@@ -278,7 +279,8 @@ function drawCertificate(a, im, name, date) {
   ctx.font = '400 26px Inter, sans-serif'; ctx.fillStyle = "#6b6a66";
   ctx.fillText("Date of issue", 430, 1140); ctx.fillText("Issued by", W - 430, 1140);
   ctx.font = '400 22px Inter, sans-serif';
-  ctx.fillText(`Verified by ${verifierOf(a)} · ${VERIFY}?id=${a.id}`, W / 2, H - 120);
+  ctx.fillText(`Verified by ${verifierOf(a)} · scan the code to check this certificate`, W / 2, H - 120);
+  drawQR(ctx, `${VERIFY}?id=${a.id}`, W - 190, H - 215, 150);
 }
 function drawBadge(a, im, name, date) {
   // the emblem fills most of the picture, so the text on an uploaded badge design stays readable; the words under it are small
@@ -298,7 +300,8 @@ function drawBadge(a, im, name, date) {
   let y = 1050;
   if (a.contribution) { fitText(ctx, a.contribution, S - 260, 24, '600 {s}px Inter, sans-serif'); ctx.fillText(a.contribution, S / 2, 1043); y = 1080; }
   ctx.font = '400 21px Inter, sans-serif'; ctx.fillStyle = "#6b6a66"; ctx.fillText(`${date} · Issued by ${issuerOf(a)}`, S / 2, y);
-  ctx.font = '400 17px Inter, sans-serif'; ctx.fillText(`Verified by ${verifierOf(a)} · ${VERIFY}?id=${a.id}`, S / 2, S - 34);
+  ctx.font = '400 17px Inter, sans-serif'; ctx.fillText(`Verified by ${verifierOf(a)}`, S / 2, S - 34);
+  drawQR(ctx, `${VERIFY}?id=${a.id}`, S - 82, S - 82, 120);
 }
 
 // ------------------------------------------------------------------ page
@@ -320,7 +323,8 @@ function drawBadge(a, im, name, date) {
   const tim = tpl ? await loadImage(tpl.image_url) : null;
   if (tim) {                                  // the course's own certificate design, with the details where the teacher put them
     drawTemplateCertificate($("cv"), tim, tpl, {
-      name, contribution: a.contribution, course: a.course.title, title: a.title, date, verify: `Verified by ${verifierOf(a)} · ${VERIFY}?id=${a.id}`,
+      name, contribution: a.contribution, course: a.course.title, title: a.title, date, verify: `Verified by ${verifierOf(a)}` + (templateHasQR(tpl) ? "" : ` · ${VERIFY}?id=${a.id}`),
+      qr: `${VERIFY}?id=${a.id}`,
     });
     if ($("cv").height > $("cv").width) {      // a portrait design prints on portrait paper
       const st = document.createElement("style"); st.textContent = "@media print{@page{size:A4 portrait;margin:0}}"; document.head.appendChild(st);
