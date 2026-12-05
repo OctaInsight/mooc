@@ -850,6 +850,13 @@ def tab_settings(c, role):
         retakes = f.number_input("Retakes per lecture", 0, 99, int(c.get("max_retakes") or 0), 1,
                                  help="How many times a student may redo a lecture to improve the score. 0 = no limit. "
                                       "The best score of all tries counts.")
+        a, b = st.columns(2)
+        issuer = a.text_input("Issuer on certificates and badges", c.get("issuer_name") or "",
+                              placeholder=(c.get("project") or {}).get("title") or "CloudEARTHi MOOC",
+                              help="Shown as 'Issuer' on the award page. Empty = the course's project, else CloudEARTHi MOOC.")
+        verifier = b.text_input("Verified by", c.get("verifier_name") or "", placeholder="CloudEARTHi MOOC · Octa Insight",
+                                help="Shown as 'Verified by' on the certificate, the badge and the award page. "
+                                     "Empty = CloudEARTHi MOOC · Octa Insight.")
         cover = st.file_uploader("Cover image", type=["png", "jpg", "jpeg", "webp"])
         if c.get("image_url"):
             st.image(c["image_url"], width=240)
@@ -869,7 +876,7 @@ def tab_settings(c, role):
         args = dict(id=c["id"], title=title.strip(), slug=db.slugify(slug), status=status, summary=summary.strip(),
                     description=desc, outcomes=lines(outcomes), level=level, language=lang.strip(),
                     hours=str(hours) if hours else "", pass_score=int(pass_score), max_retakes=int(retakes),
-                    image_url=image_url, kind=kind)
+                    image_url=image_url, kind=kind, issuer_name=issuer.strip(), verifier_name=verifier.strip())
         if role == "super":
             args["project_id"] = proj
         run("save_course", "Course saved.", **args) and st.rerun()
