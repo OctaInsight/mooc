@@ -279,7 +279,7 @@ function drawCertificate(a, im, name, date) {
   ctx.font = '400 26px Inter, sans-serif'; ctx.fillStyle = "#6b6a66";
   ctx.fillText("Date of issue", 430, 1140); ctx.fillText("Issued by", W - 430, 1140);
   // QR code under the emblem, with who verifies it written just above
-  drawQR(ctx, `${VERIFY}?id=${a.id}`, W / 2, H - 170, 130, "#0b0b0b", `Verified by ${verifierOf(a)}`);
+  drawQR(ctx, `${VERIFY}?id=${a.id}`, W / 2, H - 172, 150, "#0b0b0b", `Verified by ${verifierOf(a)}`);
 }
 function drawBadge(a, im, name, date) {
   // the emblem fills most of the picture, so the text on an uploaded badge design stays readable; the words under it are small

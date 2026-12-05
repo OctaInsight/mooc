@@ -23,12 +23,14 @@ var CERT_FIELDS = {
 function drawQR(ctx, text, cx, cy, side, color, label) {
   if (typeof qrcode !== "function" || !text) return;
   const q = qrcode(0, "M"); q.addData(text); q.make();
-  const n = q.getModuleCount(), quiet = 2, cell = side / (n + 2 * quiet);
-  const x0 = cx - side / 2, y0 = cy - side / 2;
+  const n = q.getModuleCount(), quiet = 3;
+  const cell = Math.max(1, Math.floor(side / (n + 2 * quiet)));     // whole pixels: sharp squares scan reliably
+  side = cell * (n + 2 * quiet);
+  const x0 = Math.round(cx - side / 2), y0 = Math.round(cy - side / 2);
   ctx.fillStyle = "#ffffff"; ctx.fillRect(x0, y0, side, side);
   ctx.fillStyle = color || "#0b0b0b";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
-    if (q.isDark(r, c)) ctx.fillRect(Math.floor(x0 + (c + quiet) * cell), Math.floor(y0 + (r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
+    if (q.isDark(r, c)) ctx.fillRect(x0 + (c + quiet) * cell, y0 + (r + quiet) * cell, cell, cell);
   if (label) {
     let px = Math.max(10, Math.round(side * 0.15));
     const font = s => `600 ${s}px ${CERT_FONTS.sans}`;
