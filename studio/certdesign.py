@@ -25,7 +25,7 @@ from mooc_db import MoocError
 FIELDS = {
     "name": "Student's name", "contribution": "Contribution (e.g. Keynote speaker)", "course": "Course or event title",
     "title": "Certificate title", "date": "Date", "verify": "Verified by (text)",
-    "qr": "QR code to verify (scan with a phone)",
+    "qr": "QR code to verify, with 'Verified by …' above it",
 }
 DEFAULTS = {
     "name": dict(x=.5, y=.45, size=.05, font="serif", bold=False, italic=True, color="#0b0b0b", align="center", prefix="", max=.8),
@@ -36,7 +36,7 @@ DEFAULTS = {
     "verify": dict(x=.5, y=.94, size=.012, font="sans", bold=False, italic=False, color="#52514e", align="center", prefix="", max=.9),
     "qr": dict(x=.9, y=.84, size=.09, font="sans", bold=False, italic=False, color="#0b0b0b", align="center", prefix="", max=.2),
 }
-DEFAULT_ON = ["name", "contribution", "date", "verify", "qr"]
+DEFAULT_ON = ["name", "contribution", "date", "qr"]
 LONG_SIDE = 3000             # pixels: sharp when printed on A4, small enough to load quickly
 PREVIEW_W = 900
 CERT_JS = Path(__file__).resolve().parent.parent / "docs" / "assets" / "certificate.js"
@@ -81,9 +81,10 @@ def sample_values(c: dict, b: dict, tpl: dict | None = None) -> dict:
     """Example details for the preview. With a QR code on the design, the "Verified by" line has no web address."""
     url = links.award_url("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d")
     has_qr = any(f["key"] == "qr" for f in (tpl or {}).get("fields", []))
-    verify = f"Verified by {c.get('verifier_name') or 'CloudEARTHi MOOC · Octa Insight'}" + ("" if has_qr else f" · {url}")
+    by = f"Verified by {c.get('verifier_name') or 'CloudEARTHi MOOC · Octa Insight'}"
     return {"name": "Maria Okafor", "contribution": "Keynote speaker", "course": c["title"], "title": b["title"],
-            "date": dt.date.today().strftime("%-d %B %Y"), "verify": verify, "qr": url}
+            "date": dt.date.today().strftime("%-d %B %Y"), "verify": by + ("" if has_qr else f" · {url}"),
+            "qr": url, "qr_label": by}
 
 
 def _font(px: int):
@@ -109,8 +110,16 @@ def preview_image(tpl: dict, values: dict, selected: str | None) -> Image.Image:
                 cx0 = box[0] + side * (.08 if k != 1 else .64)
                 cy0 = box[1] + side * (.08 if k != 2 else .64)
                 d.rectangle((cx0, cy0, cx0 + side * .28, cy0 + side * .28), fill=f.get("color", "#0b0b0b"))
+            label = values.get("qr_label") or ""
+            if label:
+                lpx = max(8, round(side * .15))
+                font = _font(lpx)
+                while d.textlength(label, font=font) > side * 2.4 and lpx > 8:
+                    lpx -= 1
+                    font = _font(lpx)
+                d.text((x, box[1] - max(4, round(side * .05))), label, fill=f.get("color", "#0b0b0b"), font=font, anchor="ms")
             if f["key"] == selected:
-                d.rectangle((box[0] - 6, box[1] - 6, box[2] + 6, box[3] + 6), outline="#2a78d6", width=3)
+                d.rectangle((box[0] - 6, box[1] - 6 - side * .2, box[2] + 6, box[3] + 6), outline="#2a78d6", width=3)
             continue
         text = (f.get("prefix") or "") + (values.get(f["key"]) or "")
         if not text:
@@ -235,7 +244,8 @@ def editor(c: dict, b: dict, run) -> None:
                                   "well on a printed A4 page.") / 100
         f["color"] = b2.color_picker("Colour", f["color"], key=f"tplcol_{bid}_{sel}",
                                      help="Keep it dark: phones read dark squares on white best.")
-        b2.caption("The QR code opens this certificate's own page, where anyone can check it.")
+        b2.caption("The QR code opens this certificate's own page, where anyone can check it. "
+                   "'Verified by …' (from Course settings) is written just above it.")
         with d:
             f["x"] = st.number_input("Across (%)", 0.0, 100.0, round(f["x"] * 100, 2), 0.5, key=f"tplx_{bid}_{sel}_{f['x']}") / 100
             f["y"] = st.number_input("Down (%)", 0.0, 100.0, round(f["y"] * 100, 2), 0.5, key=f"tply_{bid}_{sel}_{f['y']}") / 100

@@ -267,7 +267,7 @@ function drawCertificate(a, im, name, date) {
     ctx.fillStyle = "#6b6a66"; fitText(ctx, line2, W - 600, 28, '400 {s}px Inter, sans-serif'); ctx.fillText(line2, W / 2, 846);
   } else wrap(ctx, line2, W / 2, 795, W - 600, 40);
   // emblem
-  const cx = W / 2, cy = 1010, r = 118;
+  const cx = W / 2, cy = 990, r = 118;
   ring(ctx, cx, cy, r);
   if (im) roundImage(ctx, im, cx, cy, r); else medal(ctx, cx, cy, r, a.kind === "certificate" ? "📜" : "🏅");
   // footer: date, issuer, id
@@ -278,9 +278,8 @@ function drawCertificate(a, im, name, date) {
   [[430], [W - 430]].forEach(([x]) => { ctx.beginPath(); ctx.moveTo(x - 220, 1100); ctx.lineTo(x + 220, 1100); ctx.stroke(); });
   ctx.font = '400 26px Inter, sans-serif'; ctx.fillStyle = "#6b6a66";
   ctx.fillText("Date of issue", 430, 1140); ctx.fillText("Issued by", W - 430, 1140);
-  ctx.font = '400 22px Inter, sans-serif';
-  ctx.fillText(`Verified by ${verifierOf(a)} · scan the code to check this certificate`, W / 2, H - 120);
-  drawQR(ctx, `${VERIFY}?id=${a.id}`, W - 190, H - 215, 150);
+  // QR code under the emblem, with who verifies it written just above
+  drawQR(ctx, `${VERIFY}?id=${a.id}`, W / 2, H - 170, 130, "#0b0b0b", `Verified by ${verifierOf(a)}`);
 }
 function drawBadge(a, im, name, date) {
   // the emblem fills most of the picture, so the text on an uploaded badge design stays readable; the words under it are small
@@ -324,7 +323,7 @@ function drawBadge(a, im, name, date) {
   if (tim) {                                  // the course's own certificate design, with the details where the teacher put them
     drawTemplateCertificate($("cv"), tim, tpl, {
       name, contribution: a.contribution, course: a.course.title, title: a.title, date, verify: `Verified by ${verifierOf(a)}` + (templateHasQR(tpl) ? "" : ` · ${VERIFY}?id=${a.id}`),
-      qr: `${VERIFY}?id=${a.id}`,
+      qr: `${VERIFY}?id=${a.id}`, qr_label: `Verified by ${verifierOf(a)}`,
     });
     if ($("cv").height > $("cv").width) {      // a portrait design prints on portrait paper
       const st = document.createElement("style"); st.textContent = "@media print{@page{size:A4 portrait;margin:0}}"; document.head.appendChild(st);
