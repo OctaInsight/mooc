@@ -35,7 +35,7 @@ def _e(s) -> str:
     return html.escape(str(s or ""), quote=False)
 
 
-FELLOWS_PAGE = "https://cloudearthi.com/fellows/"
+FELLOWS_PAGE = "https://cloudearthi.com/cloudearthi_fellows/"
 
 
 def email_fellowship(p: dict, awards: list[dict]) -> None:
