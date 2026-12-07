@@ -35,9 +35,44 @@ def _e(s) -> str:
     return html.escape(str(s or ""), quote=False)
 
 
+FELLOWS_PAGE = "https://cloudearthi.com/fellows/"
+
+
+def email_fellowship(p: dict, awards: list[dict]) -> None:
+    """Welcome to the CloudEARTHi Fellowship: the certificate and badge, how to sign in, and the profile card."""
+    founder = any(a.get("fellowship") == "Founder" for a in awards)
+    title = "Founder Fellow" if founder else "Fellow"
+    signin = links.page("/signin")
+    paragraphs = [
+        f"Dear {_e(p.get('name') or p['username'])},",
+        ("Thank you for everything you have done for CloudEARTHi. It is our pleasure to recognise you as a "
+         "<b>CloudEARTHi Founder Fellow</b>." if founder else
+         "Welcome to CloudEARTHi! It is our pleasure to recognise you as a <b>CloudEARTHi Fellow</b>."),
+        f"Your {title} certificate and badge are attached to your name on the CloudEARTHi MOOC. Each has its own page, "
+        "where you can download it, add it to your LinkedIn profile, share it, and where anyone can check that it is "
+        "genuine.",
+        (f"Your profile card is now on the <a href='{FELLOWS_PAGE}'>CloudEARTHi Fellows page</a>. You can change your "
+         "photo and details, or hide the card, at any time under <b>My profile</b> after signing in."
+         if p.get("public_profile") else
+         "As you asked, your profile card is not shown on the CloudEARTHi website. You can show it at any time under "
+         "<b>My profile</b> after signing in."),
+    ]
+    after = [f"{_e(a['title'])}: <a href='{award_url(a['id'])}'>view and download</a> · "
+             f"<a href='{linkedin_url(a['id'])}'>share on LinkedIn</a>" for a in awards]
+    after.append(f"Sign in at <a href='{signin}'>{signin}</a> with your email or username (<b>{_e(p['username'])}</b>) "
+                 f"and the password you chose. Forgot it? "
+                 f"<a href='{links.page('/forgot?email=' + quote(p['email']))}'>Choose a new password</a>.")
+    cert = next((a for a in awards if a["kind"] == "certificate"), awards[0])
+    mail.send(p["email"], f"Welcome, CloudEARTHi {title}: your certificate and badge", paragraphs,
+              button=("View your certificate", award_url(cert["id"])), after=after)
+
+
 def email_earned(p: dict) -> None:
     """One email to a student for the awards they earned since the last email."""
     awards = p["awards"]
+    fellow = [a for a in awards if a.get("fellowship")]
+    if fellow and len(fellow) == len(awards):
+        return email_fellowship(p, awards)
     signin = links.page("/signin")
     certs = [a for a in awards if a["kind"] == "certificate"]
     one = len(awards) == 1
